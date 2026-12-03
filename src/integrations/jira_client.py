@@ -1,16 +1,16 @@
-
 import asyncio
-import os
 import json
+import os
 
 import httpx2
 from mcp import Client
 from mcp.client.streamable_http import streamable_http_client
 
-from src.models.ticket import JiraTicket
+from src.models.ticket import JiraTicket, JiraTicketDetail
 
 
-async def fetch_jira_tickets() -> list[JiraTicket]:
+async def call_jira_tool(tool_name: str, arguments: dict) -> dict:
+
     url = os.environ["ATLASSIAN_MCP_URL"]
     email = os.environ["ATLASSIAN_EMAIL"]
     token = os.environ["ATLASSIAN_API_TOKEN"]
@@ -20,20 +20,17 @@ async def fetch_jira_tickets() -> list[JiraTicket]:
         auth=httpx2.BasicAuth(email, token),
         timeout=httpx2.Timeout(30.0, read=300.0),
     ) as http_client:
-
         transport = streamable_http_client(
             url,
             http_client=http_client,
         )
 
         async with Client(transport) as client:
-
             result = await client.call_tool(
-                "searchJiraIssuesUsingJql",
+                tool_name,
                 {
+                    **arguments,
                     "cloudId": cloud_id,
-                    "jql": "project = KAN ORDER BY created DESC",
-                    "maxResults": 10,
                 },
             )
 
@@ -41,30 +38,56 @@ async def fetch_jira_tickets() -> list[JiraTicket]:
                 raise RuntimeError(str(result.content))
 
             payload = json.loads(result.content[0].text)
-            issues = payload["data"]["issues"]
 
-            tickets = []
+            return payload["data"]
 
-            for issue in issues:
-                fields = issue["fields"]
 
-                ticket = JiraTicket(
-                    id=issue["id"],
-                    key=issue["key"],
-                    summary=fields["summary"],
-                    status=fields["status"]["name"],
-                    priority=(fields.get("priority") or {}).get("name"),
-                    assignee=(fields.get("assignee") or {}).get("displayName"),
-                    issue_type=fields["issuetype"]["name"],
-                )
+def map_jira_ticket(issue: dict) -> JiraTicket:
+    fields = issue["fields"]
 
-                tickets.append(ticket)
+    return JiraTicket(
+        id=issue["id"],
+        key=issue["key"],
+        summary=fields["summary"],
+        status=fields["status"]["name"],
+        priority=(fields.get("priority") or {}).get("name"),
+        assignee=(fields.get("assignee") or {}).get("displayName"),
+        issue_type=fields["issuetype"]["name"],
+    )
 
-            return tickets
+
+async def fetch_jira_tickets() -> list[JiraTicket]:
+
+    data = await call_jira_tool(
+        "searchJiraIssuesUsingJql",
+        {
+            "jql": "project = KAN ORDER BY created DESC",
+            "maxResults": 10,
+        },
+    )
+
+    return [map_jira_ticket(issue) for issue in data["issues"]]
+
+
+async def fetch_jira_ticket(key: str) -> JiraTicketDetail:
+
+    data = await call_jira_tool(
+        "getJiraIssue",
+        {
+            "issueIdOrKey": key,
+        },
+    )
+
+    issue = data.get("issue", data)
+
+    ticket = map_jira_ticket(issue)
+
+    return JiraTicketDetail(
+        **ticket.model_dump(),
+        description=issue["fields"].get("description"),
+    )
 
 
 if __name__ == "__main__":
-    tickets = asyncio.run(fetch_jira_tickets())
-
-    for ticket in tickets:
-        print(ticket.model_dump_json(indent=2))
+    ticket = asyncio.run(fetch_jira_ticket("KAN-2"))
+    print(ticket.model_dump_json(indent=2))
