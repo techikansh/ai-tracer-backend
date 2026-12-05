@@ -52,7 +52,7 @@ def map_jira_ticket(issue: dict) -> JiraTicket:
         status=fields["status"]["name"],
         priority=(fields.get("priority") or {}).get("name"),
         assignee=(fields.get("assignee") or {}).get("displayName"),
-        issue_type=fields["issuetype"]["name"],
+        issue_type=(fields.get("issuetype") or {}).get("name"),
     )
 
 

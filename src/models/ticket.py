@@ -8,7 +8,7 @@ class JiraTicket(BaseModel):
     status: str
     priority: str | None = None
     assignee: str | None = None
-    issue_type: str
+    issue_type: str | None = None
 
 
 class JiraTicketDetail(JiraTicket):
