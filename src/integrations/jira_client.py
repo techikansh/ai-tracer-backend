@@ -1,10 +1,12 @@
 import asyncio
 import json
 import os
+from typing import cast
 
 import httpx2
 from mcp import Client
 from mcp.client.streamable_http import streamable_http_client
+from mcp.types import TextContent
 
 from src.models.ticket import JiraTicket, JiraTicketDetail
 
@@ -37,8 +39,7 @@ async def call_jira_tool(tool_name: str, arguments: dict) -> dict:
             if result.is_error:
                 raise RuntimeError(str(result.content))
 
-            payload = json.loads(result.content[0].text)
-
+            payload = json.loads(cast(TextContent, result.content[0]).text)
             return payload["data"]
 
 
@@ -89,5 +90,5 @@ async def fetch_jira_ticket(key: str) -> JiraTicketDetail:
 
 
 if __name__ == "__main__":
-    ticket = asyncio.run(fetch_jira_ticket("KAN-2"))
+    ticket = asyncio.run(fetch_jira_ticket("KAN-5"))
     print(ticket.model_dump_json(indent=2))
