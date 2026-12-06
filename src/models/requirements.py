@@ -10,8 +10,13 @@ class AcceptanceCriterion(BaseModel):
 
 class RefinedRequirements(BaseModel):
     refined_description: str
-    acceptance_criteria: list[AcceptanceCriterion]
-    definition_of_done: list[str]
+    acceptance_criteria: list[AcceptanceCriterion] = Field(
+        min_length=1, description="Measurable and testable acceptance criteria"
+    )
+
+    definition_of_done: list[str] = Field(
+        min_length=1, description="Conditions required to consider the ticket complete"
+    )
     assumptions: list[str]
     missing_requirements: list[str]
     open_questions: list[str]

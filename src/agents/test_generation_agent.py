@@ -54,7 +54,7 @@ if __name__ == "__main__":
 
     async def main():
         print("Fetching Jira ticket...")
-        ticket = await fetch_jira_ticket("KAN-7")
+        ticket = await fetch_jira_ticket("KAN-5")
 
         print("Refining requirements...")
         requirements = await refine_requirements(ticket)
