@@ -91,15 +91,15 @@ if __name__ == "__main__":
         print("Fetching Jira ticket...")
         ticket = await fetch_jira_ticket("KAN-7")
 
-        print("Generating requirements...")
+        print("\n\nGenerating requirements...")
         requirements = await refine_requirements(ticket)
         print(requirements.model_dump_json(indent=2))
 
-        print("Generating test cases...")
+        print("\n\nGenerating test cases...")
         tests = await generate_tests(requirements)
         print(tests.model_dump_json(indent=2))
 
-        print("Analyzing gaps...")
+        print("\n\nAnalyzing gaps...")
         analysis = await analyze_gaps(requirements, tests)
         print(analysis.model_dump_json(indent=2))
 
