@@ -12,6 +12,7 @@ dependencies = [
     "httpx2>=2.16.2",
     "langchain>=1.5.2",
     "langchain-openrouter>=0.3.0",
+    "langgraph>=1.2.25",
     "mcp>=2,<3",
     "pydantic>=2.14.4",
 ]

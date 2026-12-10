@@ -65,6 +65,7 @@ dependencies = [
     { name = "httpx2" },
     { name = "langchain" },
     { name = "langchain-openrouter" },
+    { name = "langgraph" },
     { name = "mcp" },
     { name = "pydantic" },
 ]
@@ -75,6 +76,7 @@ requires-dist = [
     { name = "httpx2", specifier = ">=2.16.2" },
     { name = "langchain", specifier = ">=1.5.2" },
     { name = "langchain-openrouter", specifier = ">=0.3.0" },
+    { name = "langgraph", specifier = ">=1.2.25" },
     { name = "mcp", specifier = ">=2,<3" },
     { name = "pydantic", specifier = ">=2.14.4" },
 ]
