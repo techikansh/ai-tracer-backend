@@ -1,3 +1,5 @@
+from langgraph.types import interrupt
+
 from src.agents.gap_analysis_agent import analyze_gaps
 from src.agents.requirements_agent import refine_requirements
 from src.agents.test_generation_agent import generate_tests
@@ -23,3 +25,18 @@ async def gap_analysis_node(state: WorkflowState) -> dict:
     )
 
     return {"gaps": gaps}
+
+
+def requirements_approval_node(state: WorkflowState) -> dict:
+    requirements = state["requirements"].model_dump(mode="json")
+
+    response = interrupt({
+        "message": "Please review the refined requirements.",
+        "requirements": requirements,
+    })
+
+    is_approved = False
+    if response is True:
+        is_approved = True
+
+    return {"requirements_approved": is_approved}

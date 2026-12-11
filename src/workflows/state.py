@@ -11,3 +11,4 @@ class WorkflowState(TypedDict):
     requirements: NotRequired[RefinedRequirements]
     tests: NotRequired[GeneratedTests]
     gaps: NotRequired[GapAnalysis]
+    requirements_approved: NotRequired[bool]
