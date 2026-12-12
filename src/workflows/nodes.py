@@ -40,3 +40,17 @@ def requirements_approval_node(state: WorkflowState) -> dict:
         is_approved = True
 
     return {"requirements_approved": is_approved}
+
+
+def tests_approval_node(state: WorkflowState) -> dict:
+    tests = state["tests"].model_dump(mode="json")
+    approved = interrupt({
+        "message": "Please review the generated test cases.",
+        "tests": tests
+    })
+
+    is_approved = False
+    if approved is True:
+        is_approved = True  
+
+    return {"tests_approved": is_approved}
