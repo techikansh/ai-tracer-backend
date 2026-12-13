@@ -3,12 +3,24 @@ from langgraph.graph import END, START, StateGraph
 
 from src.workflows.nodes import (
     gap_analysis_node,
+    gap_review_node,
     requirements_approval_node,
     requirements_node,
     test_generation_node,
     tests_approval_node,
 )
 from src.workflows.state import WorkflowState
+
+
+def route_gap_review(state: WorkflowState):
+    # Both are "approve" here, unless gap_review just set one to "revise"
+    if state["requirements_review"].action == "revise":
+        return "requirements"
+
+    if state["tests_review"].action == "revise":
+        return "test_generation"
+
+    return "finish"
 
 
 def build_graph():
@@ -20,6 +32,7 @@ def build_graph():
     builder.add_node("test_generation", test_generation_node)
     builder.add_node("tests_approval", tests_approval_node)
     builder.add_node("gap_analysis", gap_analysis_node)
+    builder.add_node("gap_review", gap_review_node)
 
     # Define edges
     builder.add_edge(START, "requirements")
@@ -47,7 +60,16 @@ def build_graph():
         },
     )
 
-    builder.add_edge("gap_analysis", END)
+    builder.add_edge("gap_analysis", "gap_review")
+    builder.add_conditional_edges(
+        "gap_review",
+        route_gap_review,
+        {
+            "requirements": "requirements",
+            "test_generation": "test_generation",
+            "finish": END,
+        },
+    )
 
     return builder.compile(checkpointer=InMemorySaver())
 
@@ -79,28 +101,71 @@ if __name__ == "__main__":
                 if feedback:
                     return {"action": "revise", "feedback": feedback}
 
+    def request_gap_review(gaps):
+        selections = {}
+
+        while True:
+            action = input("\nReview gaps or reject all? (r/x): ").strip().lower()
+
+            if action == "x":
+                return {}
+
+            if action == "r":
+                break
+
+        for gap in gaps:
+            print(f"\n{gap.id}: {gap.description}")
+            print(f"Severity: {gap.severity}")
+            print(f"Target: {gap.target}")
+            print(f"Recommendation: {gap.recommendation}")
+
+            while True:
+                action = input("Resolve or reject? (r/x): ").strip().lower()
+
+                if action == "x":
+                    break
+
+                if action == "r":
+                    feedback = input("Additional feedback (optional): ").strip()
+
+                    selections[gap.id] = feedback
+                    break
+
+        return selections
+
     async def main():
-        ticket = await fetch_jira_ticket("KAN-7")
+        ticket = await fetch_jira_ticket("KAN-5")
         config = {"configurable": {"thread_id": str(uuid4())}}
 
         result = await workflow.ainvoke({"ticket": ticket}, config=config)
 
-        for stage in ("requirements", "tests"):
-            while True:
-                print(f"\n{stage.upper()}:")
-                print(result[stage].model_dump_json(indent=2))
+        # The graph pauses every time it needs you. Keep answering until it ends.
+        while result.get("__interrupt__"):
+            stage = result["__interrupt__"][0].value["stage"]
 
-                decision = request_review()
+            if stage == "requirements_review":
+                print("\nREQUIREMENTS:")
+                print(result["requirements"].model_dump_json(indent=2))
+                answer = request_review()
 
-                result = await workflow.ainvoke(Command(resume=decision), config=config)
+            elif stage == "tests_review":
+                print("\nTESTS:")
+                print(result["tests"].model_dump_json(indent=2))
+                answer = request_review()
 
-                if decision["action"] == "reject":
-                    return
+            else:  # gap_review
+                print("\nGAP ANALYSIS:")
+                print(result["gaps"].model_dump_json(indent=2))
+                selections = request_gap_review(result["gaps"].gaps)
+                print("\nSelected gaps:")
+                print(selections)
+                # Wrapped because LangGraph ignores an empty {} answer
+                answer = {"selections": selections}
 
-                if decision["action"] == "approve":
-                    break
+            result = await workflow.ainvoke(Command(resume=answer), config=config)
 
-        print("\nGap analysis:")
-        print(result["gaps"].model_dump_json(indent=2))
+        # With no gaps the graph ends without pausing, so say it here
+        if result.get("gaps") and not result["gaps"].gaps:
+            print("\nNo gaps found.")
 
     asyncio.run(main())

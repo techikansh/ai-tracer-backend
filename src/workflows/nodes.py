@@ -73,3 +73,72 @@ def tests_approval_node(state: WorkflowState):
     review = ReviewDecision.model_validate(decision)
 
     return {"tests_review": review}
+
+
+
+def gap_review_node(state: WorkflowState):
+    gaps = state["gaps"].gaps
+
+    if not gaps:
+        return {}
+
+    # The answer looks like: {"selections": {"GAP-1": "comment"}}
+    answer = interrupt(
+        {
+            "stage": "gap_review",
+            "gaps": state["gaps"].model_dump(mode="json"),
+        }
+    )
+    selections = answer["selections"]
+
+    requirements_feedback = []
+    tests_feedback = []
+
+    for gap in gaps:
+        if gap.id not in selections:
+            continue
+
+        feedback = (
+            f"Gap: {gap.id}\n"
+            f"Description: {gap.description}\n"
+            f"Recommendation: {gap.recommendation}\n"
+            f"Acceptance criteria: {gap.acceptance_criteria_ids}\n"
+            f"Test cases: {gap.test_case_ids}\n"
+            f"User feedback: {selections[gap.id]}"
+        )
+
+        if gap.target == "requirements_agent":
+            requirements_feedback.append(feedback)
+        else:
+            tests_feedback.append(feedback)
+
+    updates = {}
+
+    if requirements_feedback:
+        updates["requirements_review"] = ReviewDecision(
+            action="revise",
+            feedback="\n\n".join(requirements_feedback),
+        )
+
+        # New requirements mean the tests must be updated too.
+        # Without this, all tests would be generated again from scratch.
+        tests_feedback.append(
+            "Review the existing test cases against the newly "
+            "approved requirements. Update affected tests and "
+            "preserve unaffected tests and their IDs."
+        )
+
+    if tests_feedback:
+        updates["tests_review"] = ReviewDecision(
+            action="revise",
+            feedback="\n\n".join(tests_feedback),
+        )
+
+    # Log what this node sends back to the graph
+    print("\nGAP REVIEW UPDATES:")
+
+    for name, review in updates.items():
+        print(f"\n--- {name} (action: {review.action}) ---")
+        print(review.feedback)
+
+    return updates

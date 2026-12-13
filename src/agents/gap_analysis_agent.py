@@ -47,6 +47,8 @@ RULES:
 - Do not invent new business requirements.
 - Do not treat assumptions, missing requirements or open
   questions as confirmed requirements.
+- Items in open_questions or missing_requirements are already known
+  and waiting for a human. Never report them as gaps.
 - Do not modify requirements or test cases.
 - Do not invent gaps if none exist.
 - Return an empty gaps list if no meaningful gaps exist.
