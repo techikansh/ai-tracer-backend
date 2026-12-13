@@ -1,3 +1,5 @@
+import json
+
 from langchain.messages import HumanMessage, SystemMessage
 
 from src.integrations.llm_client import get_llm
@@ -39,18 +41,53 @@ OUTPUT CONSTRAINTS:
 - Minimize the human review effort.
 """
 
+REVISION_PROMPT = """
+You are revising existing requirements based on human feedback.
+
+Rules:
+- Address the provided feedback.
+- Preserve unaffected requirements and acceptance criteria.
+- Preserve existing acceptance criteria IDs.
+- Assign unused IDs to newly added acceptance criteria.
+- Do not renumber existing acceptance criteria.
+- Remove content only when justified by the feedback.
+- Return the complete updated requirements, not just the changes.
+- Prioritize these revision rules over conflicting generation rules.
+"""
+
 
 async def refine_requirements(ticket: JiraTicketDetail) -> RefinedRequirements:
     llm = get_llm()
 
     structured_llm = llm.with_structured_output(
-        RefinedRequirements,
-        method="json_schema"
+        RefinedRequirements, method="json_schema"
     )
 
     messages = [
         SystemMessage(content=SYSTEM_PROMPT),
         HumanMessage(content=ticket.model_dump_json()),
+    ]
+
+    response = await structured_llm.ainvoke(messages)
+    return RefinedRequirements.model_validate(response)
+
+
+async def revise_requirements(
+    ticket: JiraTicketDetail,
+    requirements: RefinedRequirements,
+    feedback: str,
+) -> RefinedRequirements:
+
+    llm = get_llm()
+    structured_llm = llm.with_structured_output(
+        RefinedRequirements, method="json_schema"
+    )
+
+    messages = [
+        SystemMessage(content=SYSTEM_PROMPT + "\n\n" + REVISION_PROMPT),
+        HumanMessage(content=ticket.model_dump_json()),
+        HumanMessage(content=requirements.model_dump_json()),
+        HumanMessage(content=f"Revision feedback: {feedback}"),
     ]
 
     response = await structured_llm.ainvoke(messages)
