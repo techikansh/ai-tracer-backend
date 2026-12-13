@@ -46,6 +46,20 @@ OUTPUT CONSTRAINTS:
 - Minimize execution and human review effort.
 """
 
+REVISION_PROMPT = """
+Revise the existing test cases based on human feedback.
+
+Rules:
+- Address the provided feedback.
+- Treat the approved requirements as the source of truth.
+- Preserve unaffected test cases and their IDs.
+- Assign unused IDs to newly added test cases.
+- Maintain correct acceptance criteria references.
+- Avoid redundant or unjustified test cases.
+- Return the complete updated test suite, not just the changes.
+- Prioritize these revision rules over conflicting generation rules.
+"""
+
 
 async def generate_tests(requirements: RefinedRequirements) -> GeneratedTests:
 
@@ -60,6 +74,26 @@ async def generate_tests(requirements: RefinedRequirements) -> GeneratedTests:
 
     response = await structured_llm.ainvoke(messages)
 
+    return GeneratedTests.model_validate(response)
+
+
+async def revise_tests(
+    requirements: RefinedRequirements,
+    tests: GeneratedTests,
+    feedback: str,
+) -> GeneratedTests:
+    llm = get_llm()
+
+    structured_llm = llm.with_structured_output(GeneratedTests, method="json_schema")
+
+    messages = [
+        SystemMessage(content=SYSTEM_PROMPT + "\n\n" + REVISION_PROMPT),
+        HumanMessage(content=requirements.model_dump_json()),
+        HumanMessage(content=tests.model_dump_json()),
+        HumanMessage(content=f"Revision feedback: {feedback}"),
+    ]
+
+    response = await structured_llm.ainvoke(messages)
     return GeneratedTests.model_validate(response)
 
 

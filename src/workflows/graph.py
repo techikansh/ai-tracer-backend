@@ -39,8 +39,12 @@ def build_graph():
 
     builder.add_conditional_edges(
         "tests_approval",
-        lambda state: state["tests_approved"],
-        {True: "gap_analysis", False: END},
+        lambda state: state["tests_review"].action,
+        {
+            "approve": "gap_analysis",
+            "revise": "test_generation",
+            "reject": END,
+        },
     )
 
     builder.add_edge("gap_analysis", END)
@@ -59,60 +63,43 @@ if __name__ == "__main__":
 
     from src.integrations.jira_client import fetch_jira_ticket
 
+    def request_review():
+        while True:
+            action = input("\nApprove, revise or reject? (a/r/x): ").strip().lower()
+
+            if action == "a":
+                return {"action": "approve"}
+
+            if action == "x":
+                return {"action": "reject"}
+
+            if action == "r":
+                feedback = input("Feedback: ").strip()
+
+                if feedback:
+                    return {"action": "revise", "feedback": feedback}
+
     async def main():
         ticket = await fetch_jira_ticket("KAN-7")
         config = {"configurable": {"thread_id": str(uuid4())}}
 
         result = await workflow.ainvoke({"ticket": ticket}, config=config)
 
-        # Requirements review
-        while True:
-            print("\nRefined requirements:")
-            print(result["requirements"].model_dump_json(indent=2))
+        for stage in ("requirements", "tests"):
+            while True:
+                print(f"\n{stage.upper()}:")
+                print(result[stage].model_dump_json(indent=2))
 
-            action = input("\nApprove, revise or reject? (a/r/x): ").strip().lower()
+                decision = request_review()
 
-            if action == "a":
-                decision = {"action": "approve"}
+                result = await workflow.ainvoke(Command(resume=decision), config=config)
 
-            elif action == "r":
-                feedback = input("Feedback: ").strip()
+                if decision["action"] == "reject":
+                    return
 
-                if not feedback:
-                    continue
+                if decision["action"] == "approve":
+                    break
 
-                decision = {"action": "revise", "feedback": feedback}
-
-            elif action == "x":
-                decision = {"action": "reject"}
-
-            else:
-                continue
-
-            result = await workflow.ainvoke(
-                Command(resume=decision), config=config
-            )
-
-            if action == "x":
-                return
-
-            if action == "a":
-                break
-
-        # Test case approval
-        print("\nGenerated tests:")
-        print(result["tests"].model_dump_json(indent=2))
-
-        approved = input("\nApprove test cases? (y/n): ").strip().lower() == "y"
-
-        result = await workflow.ainvoke(
-            Command(resume=approved), config=config
-        )
-
-        if not approved:
-            return
-
-        # Gap analysis
         print("\nGap analysis:")
         print(result["gaps"].model_dump_json(indent=2))
 

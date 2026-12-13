@@ -16,3 +16,4 @@ class WorkflowState(TypedDict):
     tests_approved: NotRequired[bool]
 
     requirements_review: NotRequired[ReviewDecision]
+    tests_review: NotRequired[ReviewDecision]

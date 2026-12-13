@@ -5,7 +5,10 @@ from src.agents.requirements_agent import (
     refine_requirements,
     revise_requirements,
 )
-from src.agents.test_generation_agent import generate_tests
+from src.agents.test_generation_agent import (
+    generate_tests,
+    revise_tests,
+)
 from src.models.review import ReviewDecision
 from src.workflows.state import WorkflowState
 
@@ -25,8 +28,17 @@ async def requirements_node(state: WorkflowState):
     return {"requirements": requirements}
 
 
-async def test_generation_node(state: WorkflowState) -> dict:
-    tests = await generate_tests(state["requirements"])
+async def test_generation_node(state: WorkflowState):
+    review = state.get("tests_review")
+
+    if review and review.action == "revise":
+        tests = await revise_tests(
+            state["requirements"],
+            state["tests"],
+            review.feedback,
+        )
+    else:
+        tests = await generate_tests(state["requirements"])
 
     return {"tests": tests}
 
@@ -50,14 +62,14 @@ def requirements_approval_node(state: WorkflowState):
     return {"requirements_review": review}
 
 
-def tests_approval_node(state: WorkflowState) -> dict:
-    tests = state["tests"].model_dump(mode="json")
-    approved = interrupt(
-        {"message": "Please review the generated test cases.", "tests": tests}
+def tests_approval_node(state: WorkflowState):
+    decision = interrupt(
+        {
+            "stage": "tests_review",
+            "tests": state["tests"].model_dump(mode="json"),
+        }
     )
 
-    is_approved = False
-    if approved is True:
-        is_approved = True
+    review = ReviewDecision.model_validate(decision)
 
-    return {"tests_approved": is_approved}
+    return {"tests_review": review}
