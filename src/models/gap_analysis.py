@@ -26,8 +26,7 @@ class Gap(BaseModel):
 
     target: Literal[
         "requirements_agent",
-        "test_generation_agent",
-        "human"
+        "test_generation_agent"
     ]
 
 

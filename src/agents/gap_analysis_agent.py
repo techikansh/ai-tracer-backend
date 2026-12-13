@@ -58,9 +58,8 @@ TARGET ASSIGNMENT:
   to the Test Generation Agent when they can be resolved
   using approved requirements.
 - Assign unresolved business decisions and missing authoritative
-  information to the human.
-- Do not assign a gap to the human merely because the
-  resulting changes require human approval.
+  information to the Requirements Agent. Recommend recording
+  them as open questions; never recommend inventing an answer.
 
 OUTPUT CONSTRAINTS:
 - Prioritize findings that materially affect correctness,
