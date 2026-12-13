@@ -89,6 +89,37 @@ async def fetch_jira_ticket(key: str) -> JiraTicketDetail:
     )
 
 
+async def update_jira_description(key: str, description: str) -> dict:
+    return await call_jira_tool(
+        "editJiraIssue",
+        {
+            "issueIdOrKey": key,
+            "fields": [
+                {"id": "description", "value": description},
+            ],
+        },
+    )
+
+
+async def create_jira_subtask(parent_key: str, summary: str, description: str) -> dict:
+    project_key = parent_key.split("-")[0]  # "KAN-5" -> "KAN"
+
+    return await call_jira_tool(
+        "createJiraIssue",
+        {
+            "projectKey": project_key,
+            "parent": parent_key,
+            "issueType": "Subtask",
+            "summary": summary,
+            "description": description,
+        },
+    )
+
+
 if __name__ == "__main__":
-    ticket = asyncio.run(fetch_jira_ticket("KAN-5"))
-    print(ticket.model_dump_json(indent=2))
+    result = asyncio.run(
+        create_jira_subtask(
+            "KAN-5", "Test subtask from AI-Tracer", "You can delete this."
+        )
+    )
+    print(result)

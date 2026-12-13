@@ -2,6 +2,7 @@ from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph import END, START, StateGraph
 
 from src.workflows.nodes import (
+    final_approval_node,
     gap_analysis_node,
     gap_review_node,
     requirements_approval_node,
@@ -33,6 +34,7 @@ def build_graph():
     builder.add_node("tests_approval", tests_approval_node)
     builder.add_node("gap_analysis", gap_analysis_node)
     builder.add_node("gap_review", gap_review_node)
+    builder.add_node("final_approval", final_approval_node)
 
     # Define edges
     builder.add_edge(START, "requirements")
@@ -67,9 +69,11 @@ def build_graph():
         {
             "requirements": "requirements",
             "test_generation": "test_generation",
-            "finish": END,
+            "finish": "final_approval",
         },
     )
+
+    builder.add_edge("final_approval", END)
 
     return builder.compile(checkpointer=InMemorySaver())
 
@@ -133,6 +137,16 @@ if __name__ == "__main__":
 
         return selections
 
+    def request_final_review():
+        while True:
+            action = input("\nApprove for Jira? (a/x): ").strip().lower()
+
+            if action == "a":
+                return {"action": "approve"}
+
+            if action == "x":
+                return {"action": "reject"}
+
     async def main():
         ticket = await fetch_jira_ticket("KAN-5")
         config = {"configurable": {"thread_id": str(uuid4())}}
@@ -153,7 +167,7 @@ if __name__ == "__main__":
                 print(result["tests"].model_dump_json(indent=2))
                 answer = request_review()
 
-            else:  # gap_review
+            elif stage == "gap_review":
                 print("\nGAP ANALYSIS:")
                 print(result["gaps"].model_dump_json(indent=2))
                 selections = request_gap_review(result["gaps"].gaps)
@@ -162,10 +176,16 @@ if __name__ == "__main__":
                 # Wrapped because LangGraph ignores an empty {} answer
                 answer = {"selections": selections}
 
-            result = await workflow.ainvoke(Command(resume=answer), config=config)
+            else:  # final_review
+                # With no gaps there was no gap review, so say it here
+                if not result["gaps"].gaps:
+                    print("\nNo gaps found.")
 
-        # With no gaps the graph ends without pausing, so say it here
-        if result.get("gaps") and not result["gaps"].gaps:
-            print("\nNo gaps found.")
+                print("\nFINAL REVIEW:")
+                print(result["requirements"].model_dump_json(indent=2))
+                print(result["tests"].model_dump_json(indent=2))
+                answer = request_final_review()
+
+            result = await workflow.ainvoke(Command(resume=answer), config=config)
 
     asyncio.run(main())

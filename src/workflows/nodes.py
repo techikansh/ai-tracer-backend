@@ -75,7 +75,6 @@ def tests_approval_node(state: WorkflowState):
     return {"tests_review": review}
 
 
-
 def gap_review_node(state: WorkflowState):
     gaps = state["gaps"].gaps
 
@@ -142,3 +141,18 @@ def gap_review_node(state: WorkflowState):
         print(review.feedback)
 
     return updates
+
+
+def final_approval_node(state: WorkflowState):
+    decision = interrupt(
+        {
+            "stage": "final_review",
+            "ticket_key": state["ticket"].key,
+            "requirements": state["requirements"].model_dump(mode="json"),
+            "tests": state["tests"].model_dump(mode="json"),
+        }
+    )
+
+    review = ReviewDecision.model_validate(decision)
+
+    return {"final_review": review}
